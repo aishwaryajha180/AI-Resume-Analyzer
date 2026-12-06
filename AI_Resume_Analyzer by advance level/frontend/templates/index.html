@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>AI Resume Analyzer</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+</head>
+
+
+<body>
+
+<div class="container">
+
+    <h1>AI Resume Analyzer</h1>
+
+    <p class="subtitle">
+        Intelligent Resume Analysis & Job Matching System
+    </p>
+
+
+    <!-- ================================= -->
+    <!-- JOB DESCRIPTION -->
+    <!-- ================================= -->
+
+    <div class="section">
+
+        <h2>1. Enter Job Description</h2>
+
+        <textarea
+            id="job_description"
+            placeholder="Paste the complete job description here..."
+            required
+        ></textarea>
+
+    </div>
+
+
+    <!-- ================================= -->
+    <!-- RESUME UPLOAD -->
+    <!-- ================================= -->
+
+    <div class="section">
+
+        <h2>2. Upload Resumes</h2>
+
+        <input
+            type="file"
+            id="resumes"
+            accept=".pdf,.docx"
+            multiple
+        >
+
+        <p style="margin-top:10px; color:#666;">
+
+            You can upload multiple PDF or DOCX resumes.
+
+        </p>
+
+    </div>
+
+
+    <!-- ================================= -->
+    <!-- ANALYZE BUTTON -->
+    <!-- ================================= -->
+
+    <div class="section">
+
+        <button onclick="analyzeResumes()">
+
+            Analyze Resumes
+
+        </button>
+
+    </div>
+
+
+    <!-- ================================= -->
+    <!-- RESULTS -->
+    <!-- ================================= -->
+
+    <div id="result">
+
+        <h2>Analysis Results</h2>
+
+        <p>
+            Resume analysis results will appear here.
+        </p>
+
+    </div>
+
+
+</div>
+
+
+<script>
+
+
+// ==========================================
+// ANALYZE MULTIPLE RESUMES
+// ==========================================
+
+async function analyzeResumes() {
+
+
+    const jobDescription =
+        document.getElementById("job_description").value;
+
+
+    const files =
+        document.getElementById("resumes").files;
+
+
+    const result =
+        document.getElementById("result");
+
+
+    // ==========================================
+    // CHECK JOB DESCRIPTION
+    // ==========================================
+
+    if (jobDescription.trim() === "") {
+
+        alert(
+            "Please enter a job description first."
+        );
+
+        return;
+    }
+
+
+    // ==========================================
+    // CHECK RESUMES
+    // ==========================================
+
+    if (files.length === 0) {
+
+        alert(
+            "Please select at least one PDF or DOCX resume."
+        );
+
+        return;
+    }
+
+
+    result.innerHTML = `
+
+        <h2>Analysis Results</h2>
+
+        <p>
+            ⏳ Analyzing ${files.length} resume(s)...
+        </p>
+
+    `;
+
+
+    let output = "";
+
+
+    // ==========================================
+    // PROCESS EACH RESUME
+    // ==========================================
+
+    for (let i = 0; i < files.length; i++) {
+
+
+        const formData =
+            new FormData();
+
+
+        formData.append(
+            "resume",
+            files[i]
+        );
+
+
+        try {
+
+
+            // ==================================
+            // UPLOAD RESUME
+            // ==================================
+
+            const uploadResponse =
+                await fetch("/upload", {
+
+                    method: "POST",
+
+                    body: formData
+
+                });
+
+
+            const uploadData =
+                await uploadResponse.json();
+
+
+            if (!uploadResponse.ok) {
+
+                output += `
+
+                    <div class="section">
+
+                        <h3>
+                            ❌ ${files[i].name}
+                        </h3>
+
+                        <p>
+                            ${uploadData.error}
+                        </p>
+
+                    </div>
+
+                `;
+
+                continue;
+            }
+
+
+            // ==================================
+            // MATCH RESUME WITH JOB
+            // ==================================
+
+            const matchResponse =
+                await fetch("/match", {
+
+                    method: "POST",
+
+                    headers: {
+
+                        "Content-Type":
+                            "application/json"
+
+                    },
+
+                    body: JSON.stringify({
+
+                        resume_text:
+                            uploadData.text,
+
+                        job_description:
+                            jobDescription
+
+                    })
+
+                });
+
+
+            const matchData =
+                await matchResponse.json();
+
+
+            if (!matchResponse.ok) {
+
+                output += `
+
+                    <div class="section">
+
+                        <h3>
+                            ❌ ${files[i].name}
+                        </h3>
+
+                        <p>
+                            ${matchData.error}
+                        </p>
+
+                    </div>
+
+                `;
+
+                continue;
+            }
+
+
+            // ==================================
+            // MATCH PERCENTAGE
+            // ==================================
+
+            const matchPercentage =
+                Number(matchData.match_percentage || 0);
+
+
+            // ==================================
+            // SELECTION THRESHOLD
+            // ==================================
+
+            const selectionThreshold = 70;
+
+
+            const selected =
+                matchPercentage >= selectionThreshold;
+
+
+            // ==================================
+            // SELECTION MESSAGE
+            // ==================================
+
+            let selectionMessage = "";
+
+
+            if (selected) {
+
+                selectionMessage = `
+
+                    <div class="selection-box">
+
+                        <h2>
+                            🎉 Congratulations!
+                        </h2>
+
+                        <p>
+                            Your resume has a strong
+                            match with this job.
+                        </p>
+
+                        <h3>
+                            ✅ Selected for Next Stage
+                        </h3>
+
+                        <p>
+                            Your resume meets the
+                            ${selectionThreshold}%
+                            match requirement.
+                        </p>
+
+                    </div>
+
+                `;
+
+
+                // Positive popup
+
+                setTimeout(function() {
+
+                    alert(
+                        "🎉 Congratulations!\n\n" +
+                        "Your resume is selected " +
+                        "for the next stage."
+                    );
+
+                }, 300);
+
+            }
+
+
+            else {
+
+                selectionMessage = `
+
+                    <div class="selection-box">
+
+                        <h2>
+                            ❌ Not Selected
+                        </h2>
+
+                        <p>
+                            Your current resume does not
+                            meet the ${selectionThreshold}%
+                            match requirement.
+                        </p>
+
+                        <h3>
+                            💪 Don't Give Up!
+                        </h3>
+
+                        <p>
+                            Keep improving your skills,
+                            update your resume and
+                            continue applying.
+                        </p>
+
+                        <p>
+                            The missing skills shown below
+                            can help you understand what
+                            you can improve.
+                        </p>
+
+                    </div>
+
+                `;
+
+
+                // Negative popup
+
+                setTimeout(function() {
+
+                    alert(
+                        "❌ Not selected this time.\n\n" +
+                        "💪 Don't give up!\n" +
+                        "Keep learning, improving your " +
+                        "skills and applying."
+                    );
+
+                }, 300);
+
+            }
+
+
+            // ==================================
+            // DISPLAY COMPLETE RESULT
+            // ==================================
+
+            output += `
+
+                <div class="section">
+
+                    <h2>
+                        📄 ${uploadData.filename}
+                    </h2>
+
+
+                    <!-- CANDIDATE DETAILS -->
+
+                    <h3>
+                        👤 Candidate Details
+                    </h3>
+
+
+                    <p>
+                        <strong>Name:</strong>
+                        ${uploadData.candidate.name}
+                    </p>
+
+
+                    <p>
+                        <strong>Email:</strong>
+                        ${uploadData.candidate.email}
+                    </p>
+
+
+                    <p>
+                        <strong>Phone:</strong>
+                        ${uploadData.candidate.phone}
+                    </p>
+
+
+                    <hr>
+
+
+                    <!-- MATCH SCORE -->
+
+                    <h3>
+                        🎯 Overall Match
+                    </h3>
+
+
+                    <h1>
+                        ${matchPercentage}%
+                    </h1>
+
+
+                    <p>
+                        Required threshold:
+                        ${selectionThreshold}%
+                    </p>
+
+
+                    <!-- SELECTION -->
+
+                    ${selectionMessage}
+
+
+                    <hr>
+
+
+                    <!-- RESUME SKILLS -->
+
+                    <h3>
+                        📋 Resume Skills
+                    </h3>
+
+
+                    <p>
+
+                        ${
+                            matchData.resume_skills.length > 0
+
+                            ? matchData.resume_skills.join(", ")
+
+                            : "No skills detected"
+
+                        }
+
+                    </p>
+
+
+                    <!-- JOB SKILLS -->
+
+                    <h3>
+                        💼 Job Required Skills
+                    </h3>
+
+
+                    <p>
+
+                        ${
+                            matchData.job_skills.length > 0
+
+                            ? matchData.job_skills.join(", ")
+
+                            : "No skills detected"
+
+                        }
+
+                    </p>
+
+
+                    <!-- MATCHED SKILLS -->
+
+                    <h3>
+                        ✅ Matched Skills
+                    </h3>
+
+
+                    <p>
+
+                        ${
+                            matchData.matched_skills.length > 0
+
+                            ? matchData.matched_skills.join(", ")
+
+                            : "None"
+
+                        }
+
+                    </p>
+
+
+                    <!-- MISSING SKILLS -->
+
+                    <h3>
+                        ⚠️ Missing Skills
+                    </h3>
+
+
+                    <p>
+
+                        ${
+                            matchData.missing_skills.length > 0
+
+                            ? matchData.missing_skills.join(", ")
+
+                            : "None"
+
+                        }
+
+                    </p>
+
+
+                    <!-- RECOMMENDATION -->
+
+                    <h3>
+                        💡 Recommendation
+                    </h3>
+
+
+                    <p>
+
+                        ${
+                            selected
+
+                            ? "The candidate's skills show a strong match with the job requirements."
+
+                            : "The candidate should work on the missing skills and update the resume before applying to similar roles."
+
+                        }
+
+                    </p>
+
+
+                </div>
+
+            `;
+
+
+        }
+
+
+        catch (error) {
+
+            console.error(error);
+
+
+            output += `
+
+                <div class="section">
+
+                    <h3>
+                        ❌ ${files[i].name}
+                    </h3>
+
+                    <p>
+                        Something went wrong while
+                        analyzing this resume.
+                    </p>
+
+                </div>
+
+            `;
+
+        }
+
+    }
+
+
+    // ==========================================
+    // SHOW ALL RESULTS
+    // ==========================================
+
+    result.innerHTML = `
+
+        <h2>Analysis Results</h2>
+
+        ${output}
+
+    `;
+
+}
+
+
+</script>
+
+
+</body>
+
+</html>
